@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>cohere-transcribe-rs — 零 MLX 原生 Apple Metal 4 语音转写与 10 ms 强制对齐引擎</title>
+  <meta name="description" content="零 MLX、零 Python、零 ffmpeg 的原生 Apple Metal 4 语音转写、双轨逐字/精简口头禅检测与 10 ms 词级强制对齐 Rust 引擎。" />
+  <style>
+    :root {
+      --bg: #faf8f4;
+      --surface: #ffffff;
+      --surface-alt: #f3efe6;
+      --ink: #1c1917;
+      --muted: #57534e;
+      --border: #e7e1d6;
+      --accent: #c85a32;
+      --accent-dark: #a64622;
+      --danger-bg: #fee2e2;
+      --danger-ink: #b91c1c;
+      --code-bg: #1c1917;
+      --code-ink: #f5f2eb;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #131210;
+        --surface: #1b1916;
+        --surface-alt: #23201c;
+        --ink: #f4f1ea;
+        --muted: #a8a29e;
+        --border: #2e2a24;
+        --accent: #e06d44;
+        --accent-dark: #c85a32;
+        --danger-bg: #450a0a;
+        --danger-ink: #fca5a5;
+        --code-bg: #0c0b0a;
+        --code-ink: #f4f1ea;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "SF Pro Text", "Segoe UI", sans-serif;
+      line-height: 1.7;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1060px; margin: 0 auto; padding: 0 24px; }
+    header {
+      position: sticky; top: 0; z-index: 10;
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav { display: flex; align-items: center; justify-content: space-between; padding: 14px 0; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--ink); }
+    .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+    .nav-links { display: flex; align-items: center; gap: 18px; font-size: 14px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 12px; border-radius: 999px;
+      background: var(--surface-alt); border: 1px solid var(--border);
+      font-size: 12px; font-weight: 600; color: var(--muted);
+    }
+    .hero { padding: 64px 0 44px; }
+    h1 { font-size: clamp(30px, 4.8vw, 48px); line-height: 1.18; letter-spacing: -0.02em; margin: 16px 0 18px; }
+    .lead { font-size: 17px; color: var(--muted); max-width: 780px; margin: 0 0 28px; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 36px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 11px 20px; border-radius: 10px; font-weight: 600; font-size: 14px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+    }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn.primary:hover { background: var(--accent-dark); text-decoration: none; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-top: 12px; }
+    .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+    .stat-val { font-size: 28px; font-weight: 700; color: var(--accent); }
+    .stat-lbl { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    section { padding: 40px 0; border-top: 1px solid var(--border); }
+    h2 { font-size: 24px; margin: 0 0 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+    .card h3 { margin: 0 0 8px; font-size: 16px; }
+    .card p { margin: 0; font-size: 14px; color: var(--muted); }
+    .demo-box { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 22px; margin-top: 14px; }
+    .tok-del {
+      display: inline-block; padding: 1px 6px; margin: 0 2px; border-radius: 6px;
+      background: var(--danger-bg); color: var(--danger-ink);
+      text-decoration: line-through; font-weight: 600;
+    }
+    .tok-ts { font-family: "SF Mono", ui-monospace, monospace; font-size: 11px; opacity: 0.8; margin-left: 3px; text-decoration: none; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    th, td { padding: 11px 14px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { background: var(--surface-alt); font-size: 12px; color: var(--muted); }
+    tr:last-child td { border-bottom: none; }
+    pre {
+      background: var(--code-bg); color: var(--code-ink);
+      padding: 18px; border-radius: 12px; overflow-x: auto;
+      font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.55;
+    }
+    footer { padding: 36px 0 48px; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <div class="brand"><span class="brand-dot"></span> cohere-transcribe-rs</div>
+      <div class="nav-links">
+        <a href="#features">核心特性</a>
+        <a href="#dual">双轨口头禅检测</a>
+        <a href="#benchmarks">性能实测</a>
+        <a href="#quickstart">快速开始</a>
+        <a href="https://github.com/tyrchen/cohere-transcribe-rs">GitHub</a>
+        <a class="pill" href="../">English</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="hero">
+      <span class="pill">零 MLX · 零 Python · 零 ffmpeg · Apple Metal 4 NAX</span>
+      <h1>纯 Rust 原生 Metal 4 语音转写与 10 ms 强制对齐引擎</h1>
+      <p class="lead">
+        在 Apple Silicon 上原生运行 Apache-2.0 协议的 <strong>Cohere Transcribe 2</strong> 全系列模型（456M Nano 与 2B Full），支持单编码双轨 <code>verbatim</code>/<code>clean</code> 口头禅定位、无解码器 10 ms 强制对齐、OpenAI Whisper API 兼容服务及单二进制内嵌 Waveform Studio。
+      </p>
+      <div class="cta-row">
+        <a class="btn primary" href="#quickstart">安装与快速上手</a>
+        <a class="btn" href="https://crates.io/crates/cohere-transcribe">crates.io</a>
+        <a class="btn" href="https://github.com/tyrchen/cohere-transcribe-rs/releases">GitHub Releases</a>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><div class="stat-val">40.9×</div><div class="stat-lbl">Apple M5 Pro BF16 实时倍率（527 tok/s）</div></div>
+        <div class="stat"><div class="stat-val">44.1×</div><div class="stat-lbl">无解码器 10 ms 强制对齐实时倍率</div></div>
+        <div class="stat"><div class="stat-val">446 MiB</div><div class="stat-lbl">Q4 常驻显存（628 tok/s，对齐 0.00 s 漂移）</div></div>
+        <div class="stat"><div class="stat-val">176 KiB</div><div class="stat-lbl">编译期内置 AOT Metal 4 .metallib</div></div>
+      </div>
+    </div>
+
+    <section id="features">
+      <h2>引擎架构亮点</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>原生 Apple Metal 4 NAX</h3>
+          <p>通过 <code>objc2-metal</code> 直接驱动 GPU，编译期打包 AOT <code>.metallib</code>；M5+ 自动启用 Metal 4 协同矩阵加速，M1–M4 无缝回退 Metal 3.2。</p>
+        </div>
+        <div class="card">
+          <h3>单编码双轨口头禅检测</h3>
+          <p>24 层 FastConformer 与 Cross-Attention K/V 缓存仅计算一次，同时产出逐字稿与精简稿，自动定位精确到 10 ms 的口头禅与重复卡顿区间。</p>
+        </div>
+        <div class="card">
+          <h3>10 ms CTC + 词边界对齐</h3>
+          <p>FP32 运行第 8 层 CTC 头与第 18 层空洞卷积边界细化头，与 PyTorch FP32 CPU 误差 0.00 s，且自动修复中文 <code>&lt;0x..&gt;</code> 字节回退汉字缺失问题。</p>
+        </div>
+        <div class="card">
+          <h3>OpenAI 兼容服务 + 内嵌 Studio</h3>
+          <p>开箱即用的 <code>POST /v1/audio/transcriptions</code>（支持 <code>json</code>/<code>verbose_json</code>/<code>srt</code>/<code>vtt</code>）、<code>/v1/transcribe/dual</code>、SQLite 历史库与内嵌 React 波形 Studio。</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="dual">
+      <h2>单编码双轨口头禅检测（M5 Pro 实测输出）</h2>
+      <p style="color:var(--muted); margin:0 0 10px;">9.97 s 英文音频仅耗时 <strong>754 ms（13.2× 实时）</strong>，一次性精准命中全部 5/5 处口头禅（总可无损裁切 1.87 s）：</p>
+      <div class="demo-box">
+        <div style="font-size:17px; line-height:1.9;">
+          <span class="tok-del">Um,<span class="tok-ts">0.00–0.31s</span></span>
+          hello everyone.
+          <span class="tok-del">Uh,<span class="tok-ts">1.70–2.05s</span></span>
+          welcome to,
+          <span class="tok-del">um,<span class="tok-ts">3.20–3.52s</span></span>
+          Cohere Transcribe running natively on,
+          <span class="tok-del">uh,<span class="tok-ts">6.19–6.54s</span></span>
+          Apple Metal 4.
+          <span class="tok-del">I mean,<span class="tok-ts">7.94–8.48s</span></span>
+          it is really fast.
+        </div>
+      </div>
+    </section>
+
+    <section id="benchmarks">
+      <h2>Apple M5 Pro 实机性能基准（<code>cohere-transcribe-2.0-nano</code> 456M）</h2>
+      <table>
+        <thead>
+          <tr><th>任务场景</th><th>精度</th><th>常驻显存</th><th>总耗时</th><th>实时倍率 / 吞吐</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>5.0 s 中英混排语音</td><td><code>bf16</code></td><td>1,047 MiB</td><td><strong>122.3 ms</strong></td><td><strong>40.9× 实时</strong>（527 tok/s）</td></tr>
+          <tr><td>5.0 s 中英混排语音</td><td><code>q8</code></td><td>655 MiB</td><td><strong>160.2 ms</strong></td><td><strong>31.2× 实时</strong>（487 tok/s）</td></tr>
+          <tr><td>5.0 s 中英混排语音</td><td><code>q4</code></td><td>446 MiB</td><td><strong>148.4 ms</strong></td><td><strong>33.7× 实时</strong>（628 tok/s）</td></tr>
+          <tr><td>5.0 s 双轨转写（逐字 + 精简 + 对齐）</td><td><code>bf16</code></td><td>1,047 MiB</td><td><strong>156.2 ms</strong></td><td><strong>32.0× 实时</strong></td></tr>
+          <tr><td>5.0 s 无解码器 10 ms 强制对齐</td><td><code>bf16</code></td><td>1,047 MiB</td><td><strong>113.3 ms</strong></td><td><strong>44.1× 实时</strong></td></tr>
+          <tr><td>10.0 s 英文口头禅双轨检测</td><td><code>bf16</code></td><td>1,047 MiB</td><td><strong>754.0 ms</strong></td><td><strong>13.2× 实时</strong>（5/5 命中）</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="quickstart">
+      <h2>快速开始</h2>
+      <pre><code># 安装 CLI 与内嵌 Waveform Studio
+cargo install cohere-transcribe-cli
+
+# 检测 Apple Silicon Metal 4 NAX 与本地模型缓存
+cohere-transcribe doctor
+
+# 单编码双轨口头禅检测
+cohere-transcribe dual podcast.wav --lang en
+
+# 无解码器 10 ms 强制对齐
+cohere-transcribe align speech.wav --lang zh --text "在Mac上跑编码任务最怕刚离开工位终端就停在群。"
+
+# 启动 OpenAI 兼容 API 服务并打开内嵌 Waveform Studio
+cohere-transcribe serve --model nano --precision bf16 --port 8788 --open</code></pre>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap" style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+      <span>MIT 许可证 · 纯 Rust 原生 Apple Silicon Metal 4 构建</span>
+      <span><a href="https://github.com/tyrchen/cohere-transcribe-rs">GitHub</a> · <a href="https://crates.io/crates/cohere-transcribe">crates.io</a> · <a href="../">English</a></span>
+    </div>
+  </footer>
+</body>
+</html>

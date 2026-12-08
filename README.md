@@ -1,7 +1,14 @@
 # cohere-transcribe-rs
 
+<p align="center">
+  <strong>English</strong> | <a href="README.zh-CN.md">简体中文</a> ·
+  <a href="https://tyrchen.github.io/cohere-transcribe-rs/">Project Page</a> ·
+  <a href="https://crates.io/crates/cohere-transcribe">crates.io</a>
+</p>
+
 **Zero-MLX, zero-Python, zero-ffmpeg native Apple Metal 4 speech-to-text, dual-track `verbatim`/`clean` filler detection, and 10 ms word-level forced alignment engine in Rust** for the Apache-2.0 [`CohereLabs/cohere-transcribe-2.0`](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) model family.
 
+[![Crates.io](https://img.shields.io/crates/v/cohere-transcribe.svg)](https://crates.io/crates/cohere-transcribe)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE.md)
 [![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-Metal%204%20NAX-orange.svg)](#benchmarks)
 

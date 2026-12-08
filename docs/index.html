@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>cohere-transcribe-rs — Zero-MLX Native Apple Metal 4 ASR &amp; 10 ms Alignment</title>
+  <meta name="description" content="Zero-MLX, zero-Python, zero-ffmpeg native Apple Metal 4 speech-to-text, dual-track verbatim/clean filler detection, and 10 ms word-level forced alignment engine in Rust." />
+  <style>
+    :root {
+      --bg: #faf8f4;
+      --surface: #ffffff;
+      --surface-alt: #f3efe6;
+      --ink: #1c1917;
+      --muted: #57534e;
+      --border: #e7e1d6;
+      --accent: #c85a32;
+      --accent-dark: #a64622;
+      --danger-bg: #fee2e2;
+      --danger-ink: #b91c1c;
+      --ok-bg: #dcfce7;
+      --ok-ink: #166534;
+      --code-bg: #1c1917;
+      --code-ink: #f5f2eb;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #131210;
+        --surface: #1b1916;
+        --surface-alt: #23201c;
+        --ink: #f4f1ea;
+        --muted: #a8a29e;
+        --border: #2e2a24;
+        --accent: #e06d44;
+        --accent-dark: #c85a32;
+        --danger-bg: #450a0a;
+        --danger-ink: #fca5a5;
+        --ok-bg: #052e16;
+        --ok-ink: #86efac;
+        --code-bg: #0c0b0a;
+        --code-ink: #f4f1ea;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      line-height: 1.65;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1060px; margin: 0 auto; padding: 0 24px; }
+    header {
+      position: sticky; top: 0; z-index: 10;
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 0; gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--ink); }
+    .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+    .nav-links { display: flex; align-items: center; gap: 18px; font-size: 14px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 12px; border-radius: 999px;
+      background: var(--surface-alt); border: 1px solid var(--border);
+      font-size: 12px; font-weight: 600; color: var(--muted);
+    }
+    .hero { padding: 64px 0 44px; }
+    h1 { font-size: clamp(32px, 5vw, 50px); line-height: 1.12; letter-spacing: -0.02em; margin: 16px 0 18px; }
+    .lead { font-size: 18px; color: var(--muted); max-width: 760px; margin: 0 0 28px; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 36px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 11px 20px; border-radius: 10px; font-weight: 600; font-size: 14px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+    }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn.primary:hover { background: var(--accent-dark); text-decoration: none; }
+    .stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px; margin-top: 12px;
+    }
+    .stat {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px;
+    }
+    .stat-val { font-size: 28px; font-weight: 700; color: var(--accent); letter-spacing: -0.02em; }
+    .stat-lbl { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    section { padding: 40px 0; border-top: 1px solid var(--border); }
+    h2 { font-size: 24px; letter-spacing: -0.01em; margin: 0 0 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 20px;
+    }
+    .card h3 { margin: 0 0 8px; font-size: 16px; }
+    .card p { margin: 0; font-size: 14px; color: var(--muted); }
+    .demo-box {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 22px; margin-top: 14px;
+    }
+    .tok-del {
+      display: inline-block; padding: 1px 6px; margin: 0 2px; border-radius: 6px;
+      background: var(--danger-bg); color: var(--danger-ink);
+      text-decoration: line-through; font-weight: 600;
+    }
+    .tok-ts { font-family: "SF Mono", ui-monospace, monospace; font-size: 11px; opacity: 0.8; margin-left: 3px; text-decoration: none; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    th, td { padding: 11px 14px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { background: var(--surface-alt); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    tr:last-child td { border-bottom: none; }
+    pre {
+      background: var(--code-bg); color: var(--code-ink);
+      padding: 18px; border-radius: 12px; overflow-x: auto;
+      font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.55;
+    }
+    footer { padding: 36px 0 48px; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <div class="brand"><span class="brand-dot"></span> cohere-transcribe-rs</div>
+      <div class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#dual">Dual Filler Diff</a>
+        <a href="#benchmarks">Benchmarks</a>
+        <a href="#quickstart">Quick Start</a>
+        <a href="https://github.com/tyrchen/cohere-transcribe-rs">GitHub</a>
+        <a class="pill" href="./zh/">中文</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="hero">
+      <span class="pill">Zero-MLX · Zero-Python · Zero-ffmpeg · Apple Metal 4 NAX</span>
+      <h1>Native Metal 4 Speech-to-Text &amp; 10 ms Alignment in Pure Rust</h1>
+      <p class="lead">
+        Run the entire Apache-2.0 <strong>Cohere Transcribe 2</strong> model family (456M Nano &amp; 2B Full) natively on Apple Silicon — with single-encode dual <code>verbatim</code>/<code>clean</code> filler detection, decoder-free 10 ms forced alignment, an OpenAI Whisper drop-in server, and an embedded Waveform Studio.
+      </p>
+      <div class="cta-row">
+        <a class="btn primary" href="#quickstart">Install &amp; Quick Start</a>
+        <a class="btn" href="https://crates.io/crates/cohere-transcribe">crates.io</a>
+        <a class="btn" href="https://github.com/tyrchen/cohere-transcribe-rs/releases">Releases</a>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><div class="stat-val">40.9×</div><div class="stat-lbl">Realtime BF16 on Apple M5 Pro (527 tok/s)</div></div>
+        <div class="stat"><div class="stat-val">44.1×</div><div class="stat-lbl">Realtime Decoder-free 10 ms Forced Align</div></div>
+        <div class="stat"><div class="stat-val">446 MiB</div><div class="stat-lbl">Q4 GPU Residency (628 tok/s, 0.00 s align drift)</div></div>
+        <div class="stat"><div class="stat-val">176 KiB</div><div class="stat-lbl">Embedded AOT Metal 4 .metallib</div></div>
+      </div>
+    </div>
+
+    <section id="features">
+      <h2>Engine Architecture</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>Native Apple Metal 4 NAX</h3>
+          <p>Direct <code>objc2-metal</code> FFI with AOT-compiled <code>.metallib</code> shaders, Metal 4 cooperative <code>matmul2d</code> on M5+, and clean Metal 3.2 fallback on M1–M4. Zero MLX or Python runtime.</p>
+        </div>
+        <div class="card">
+          <h3>Single-Encode Dual Decode</h3>
+          <p>Runs the 24-layer FastConformer and cross-attention K/V cache once, then decodes both <code>&lt;|verbatim|&gt;</code> and <code>&lt;|clean|&gt;</code> to isolate filler spans for non-destructive audio cutting.</p>
+        </div>
+        <div class="card">
+          <h3>10 ms CTC + Boundary Alignment</h3>
+          <p>Layer-8 CTC head + Layer-18 dilated word-boundary refinement in FP32 matches PyTorch FP32 CPU to 0.00 s median error while recovering CJK byte-fallback characters.</p>
+        </div>
+        <div class="card">
+          <h3>OpenAI API + Embedded Studio</h3>
+          <p>Drop-in <code>POST /v1/audio/transcriptions</code> (<code>json</code>, <code>verbose_json</code>, <code>srt</code>, <code>vtt</code>), <code>/v1/transcribe/dual</code>, <code>/v1/align</code>, SQLite history, and a single-binary React Waveform Studio.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="dual">
+      <h2>Single-Encode Dual Filler Detection (Real M5 Pro Output)</h2>
+      <p style="color:var(--muted); margin:0 0 10px;">9.97 s English speech processed in <strong>754 ms (13.2× realtime)</strong> — 5/5 fillers detected with exact 10 ms timestamps (1.87 s trimmable):</p>
+      <div class="demo-box">
+        <div style="font-size:17px; line-height:1.9;">
+          <span class="tok-del">Um,<span class="tok-ts">0.00–0.31s</span></span>
+          hello everyone.
+          <span class="tok-del">Uh,<span class="tok-ts">1.70–2.05s</span></span>
+          welcome to,
+          <span class="tok-del">um,<span class="tok-ts">3.20–3.52s</span></span>
+          Cohere Transcribe running natively on,
+          <span class="tok-del">uh,<span class="tok-ts">6.19–6.54s</span></span>
+          Apple Metal 4.
+          <span class="tok-del">I mean,<span class="tok-ts">7.94–8.48s</span></span>
+          it is really fast.
+        </div>
+      </div>
+    </section>
+
+    <section id="benchmarks">
+      <h2>Apple M5 Pro Benchmarks (<code>cohere-transcribe-2.0-nano</code> 456M)</h2>
+      <table>
+        <thead>
+          <tr><th>Workload</th><th>Precision</th><th>Residency</th><th>Total Latency</th><th>Speed</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>5.0 s Chinese+English</td><td><code>bf16</code></td><td>1,047 MiB</td><td><strong>122.3 ms</strong></td><td><strong>40.9× realtime</strong> (527 tok/s)</td></tr>
+          <tr><td>5.0 s Chinese+English</td><td><code>q8</code></td><td>655 MiB</td><td><strong>160.2 ms</strong></td><td><strong>31.2× realtime</strong> (487 tok/s)</td></tr>
+          <tr><td>5.0 s Chinese+English</td><td><code>q4</code></td><td>446 MiB</td><td><strong>148.4 ms</strong></td><td><strong>33.7× realtime</strong> (628 tok/s)</td></tr>
+          <tr><td>5.0 s Dual (Verbatim + Clean + Align)</td><td><code>bf16</code></td><td>1,047 MiB</td><td><strong>156.2 ms</strong></td><td><strong>32.0× realtime</strong></td></tr>
+          <tr><td>5.0 s Decoder-free Forced Align</td><td><code>bf16</code></td><td>1,047 MiB</td><td><strong>113.3 ms</strong></td><td><strong>44.1× realtime</strong></td></tr>
+          <tr><td>10.0 s English Filler Dual</td><td><code>bf16</code></td><td>1,047 MiB</td><td><strong>754.0 ms</strong></td><td><strong>13.2× realtime</strong> (5/5 fillers)</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="quickstart">
+      <h2>Quick Start</h2>
+      <pre><code># Install CLI + Embedded Waveform Studio
+cargo install cohere-transcribe-cli
+
+# Inspect Apple Silicon Metal 4 NAX &amp; cache status
+cohere-transcribe doctor
+
+# Single-encode dual verbatim/clean filler detection
+cohere-transcribe dual podcast.wav --lang en
+
+# Decoder-free 10 ms forced alignment
+cohere-transcribe align speech.wav --lang zh --text "在Mac上跑编码任务最怕刚离开工位终端就停在群。"
+
+# Launch OpenAI Whisper compatible API server + Waveform Studio
+cohere-transcribe serve --model nano --precision bf16 --port 8788 --open</code></pre>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap" style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+      <span>MIT License · Built in Rust for Apple Silicon Metal 4</span>
+      <span><a href="https://github.com/tyrchen/cohere-transcribe-rs">GitHub</a> · <a href="https://crates.io/crates/cohere-transcribe">crates.io</a> · <a href="./zh/">简体中文</a></span>
+    </div>
+  </footer>
+</body>
+</html>

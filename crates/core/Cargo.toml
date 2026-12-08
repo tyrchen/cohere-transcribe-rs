@@ -1,18 +1,23 @@
 [package]
-name = "cohere-transcribe-rs-core"
-description = """
-
-"""
-categories = ["development-tools"]
-keywords = []
+name = "cohere-transcribe-core"
+description = "Audio frontend (Log-Mel, energy chunking), Viterbi CTC + boundary DP alignment, verbatim/clean filler diffing, and subtitle export for cohere-transcribe-rs"
+categories = ["multimedia::audio", "science", "text-processing"]
+keywords = ["asr", "speech-to-text", "alignment", "ctc", "cohere"]
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
 license.workspace = true
-documentation.workspace = true
+homepage.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 readme.workspace = true
+
+[dependencies]
+rustfft.workspace = true
+serde.workspace = true
+symphonia.workspace = true
+thiserror.workspace = true
+unicode-normalization.workspace = true
 
 [lints]
 workspace = true

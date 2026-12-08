@@ -1,0 +1,39 @@
+[package]
+name = "cohere-transcribe-metal-runtime"
+description = "Zero-MLX native Apple Metal 4 AOT runtime, static arena allocator, parallel safetensors loader, and fused FastConformer + Decoder + Alignment compute kernels for Cohere Transcribe 2"
+categories = ["multimedia::audio", "hardware-support", "science"]
+keywords = ["metal", "apple-silicon", "asr", "conformer", "inference"]
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+readme.workspace = true
+
+[dependencies]
+cohere-transcribe-core.workspace = true
+dispatch2.workspace = true
+half.workspace = true
+objc2.workspace = true
+objc2-foundation.workspace = true
+objc2-metal.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints.rust]
+unsafe_code = "allow"
+missing_docs = "warn"
+missing_debug_implementations = "warn"
+rust_2024_compatibility = { level = "warn", priority = -1 }
+
+[lints.clippy]
+dbg_macro = "warn"
+expect_used = "warn"
+print_stderr = "warn"
+print_stdout = "warn"
+todo = "warn"
+unimplemented = "warn"
+unwrap_used = "warn"

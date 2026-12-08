@@ -1,6 +1,21 @@
 build:
 	@cargo build --workspace
 
+web-build:
+	@cd apps/web && bun install --frozen-lockfile && bun run build
+
+release-build: web-build
+	@cargo build --release -p cohere-transcribe-cli
+
+install: web-build
+	@cargo install --path apps/cli --locked --force
+
+golden-parity:
+	@cargo run --release -p cohere-transcribe --example golden_parity
+
+package-check: web-build
+	@cargo publish --dry-run --allow-dirty -p cohere-transcribe-core
+
 check:
 	@cargo check --workspace --all-targets --all-features
 
@@ -57,4 +72,4 @@ release:
 update-submodule:
 	@git submodule update --init --recursive --remote
 
-.PHONY: build check fmt lint test audit ci doc-backend check-agent-sync release update-submodule
+.PHONY: build web-build release-build install golden-parity package-check check fmt lint test audit ci doc-backend check-agent-sync release update-submodule

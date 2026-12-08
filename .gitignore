@@ -1,2 +1,8 @@
 /target
 .vscode
+.DS_Store
+apps/web/node_modules
+apps/web/dist
+*.db
+*.db-shm
+*.db-wal

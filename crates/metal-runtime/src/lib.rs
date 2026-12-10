@@ -11,11 +11,31 @@ pub mod ops;
 
 use thiserror::Error;
 
-/// Embedded AOT-compiled Apple Metal 4 shader library (`cohere_transcribe_metal4.metallib`).
-pub const EMBEDDED_METALLIB: &[u8] = include_bytes!(concat!(
+/// Portable AOT-compiled Apple Metal 3.1/3.2 shader library (`cohere_transcribe_metal3.metallib`),
+/// compatible with M1–M5 Macs on macOS 14.4+.
+pub const EMBEDDED_METALLIB_METAL3: &[u8] = include_bytes!(concat!(
+    env!("OUT_DIR"),
+    "/cohere_transcribe_metal3.metallib"
+));
+
+/// Optional AOT-compiled Apple Metal 4 NAX shader library (`cohere_transcribe_metal4.metallib`),
+/// embedded when built with a Metal 4 SDK.
+#[cfg(has_metal4_metallib)]
+pub const EMBEDDED_METALLIB_METAL4: Option<&[u8]> = Some(include_bytes!(concat!(
     env!("OUT_DIR"),
     "/cohere_transcribe_metal4.metallib"
-));
+)));
+
+/// Optional AOT-compiled Apple Metal 4 NAX shader library (unavailable when built without Metal 4
+/// SDK).
+#[cfg(not(has_metal4_metallib))]
+pub const EMBEDDED_METALLIB_METAL4: Option<&[u8]> = None;
+
+/// Default embedded shader library (Metal 4 when present, otherwise portable Metal 3).
+pub const EMBEDDED_METALLIB: &[u8] = match EMBEDDED_METALLIB_METAL4 {
+    Some(bytes) => bytes,
+    None => EMBEDDED_METALLIB_METAL3,
+};
 
 /// Errors produced by the Metal 4 runtime and safetensors loader.
 #[derive(Debug, Error)]

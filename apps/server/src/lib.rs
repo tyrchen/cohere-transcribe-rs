@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 pub mod actor;
+pub mod registry;
 pub mod store;
 
 use std::{net::SocketAddr, path::PathBuf, str::FromStr};
@@ -23,9 +24,9 @@ use tower_http::{
     cors::{Any, CorsLayer},
     trace::TraceLayer,
 };
-use tracing::info;
+use tracing::{info, warn};
 
-use crate::{actor::EngineActor, store::HistoryStore};
+use crate::{actor::EngineActor, registry::EndpointRegistryGuard, store::HistoryStore};
 
 /// Embedded production Studio static assets (built from `apps/web` into `apps/server/assets`).
 #[allow(clippy::disallowed_methods, clippy::disallowed_types)]
@@ -102,12 +103,27 @@ pub fn build_router(actor: EngineActor, store: HistoryStore, max_upload_mib: usi
 pub async fn serve(engine: TranscribeEngine, cfg: ServerConfig) -> anyhow::Result<()> {
     let db_path = cfg.db_path.unwrap_or_else(HistoryStore::default_path);
     let store = HistoryStore::open(&db_path).map_err(|e| anyhow::anyhow!(e))?;
+    let model_id = engine.model_id().to_owned();
+    let precision = engine.precision().as_str().to_owned();
     let actor = EngineActor::spawn(engine);
     let router = build_router(actor, store, cfg.max_upload_mib);
 
     let addr: SocketAddr = format!("{}:{}", cfg.host, cfg.port).parse()?;
     let listener = tokio::net::TcpListener::bind(addr).await?;
-    info!(%addr, "Cohere Transcribe Studio listening");
+    let bound_addr = listener.local_addr()?;
+    let _registry_guard = match EndpointRegistryGuard::register(bound_addr, model_id, precision)
+        .await
+    {
+        Ok(guard) => {
+            info!(path = %guard.path().display(), "Registered runtime endpoint");
+            Some(guard)
+        }
+        Err(err) => {
+            warn!(%err, "Failed to register runtime endpoint; continuing without registry file");
+            None
+        }
+    };
+    info!(%bound_addr, "Cohere Transcribe Studio listening");
 
     axum::serve(listener, router)
         .with_graceful_shutdown(shutdown_signal())
@@ -116,7 +132,24 @@ pub async fn serve(engine: TranscribeEngine, cfg: ServerConfig) -> anyhow::Resul
 }
 
 async fn shutdown_signal() {
-    let _ = tokio::signal::ctrl_c().await;
+    #[cfg(unix)]
+    {
+        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            Ok(mut sigterm) => {
+                tokio::select! {
+                    _ = tokio::signal::ctrl_c() => {}
+                    _ = sigterm.recv() => {}
+                }
+            }
+            Err(_) => {
+                let _ = tokio::signal::ctrl_c().await;
+            }
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = tokio::signal::ctrl_c().await;
+    }
 }
 
 fn api_error(status: StatusCode, msg: impl Into<String>) -> Response {

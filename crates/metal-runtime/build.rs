@@ -48,43 +48,82 @@ fn main() {
         shaders_dir.display()
     );
 
+    println!("cargo:rustc-check-cfg=cfg(has_metal4_metallib)");
+
     let cache_flag = format!("-fmodules-cache-path={}", module_cache_dir.display());
-    let metal4_supported = tool_command("COHERE_TRANSCRIBE_METAL_BIN", "metal")
-        .args(["-std=metal4.0", &cache_flag, "-x", "metal", "-E", "-"])
+
+    // Always compile a portable Metal 3 library (`-std=metal3.1` for macOS 14.4+, falling back
+    // to `-std=metal3.2`) so binaries built on macOS 26 / M5 still load cleanly on M1–M4 Macs.
+    let metal3_std = if probe_metal_std("-std=metal3.1", &cache_flag) {
+        "-std=metal3.1"
+    } else {
+        "-std=metal3.2"
+    };
+    build_metallib(
+        &shader_files,
+        &shaders_dir,
+        &out_dir,
+        metal3_std,
+        &cache_flag,
+        "metal3",
+        &out_dir.join("cohere_transcribe_metal3.metallib"),
+    );
+
+    // Additionally compile the Metal 4 NAX fast-path library when the host SDK supports it.
+    if probe_metal_std("-std=metal4.0", &cache_flag) {
+        build_metallib(
+            &shader_files,
+            &shaders_dir,
+            &out_dir,
+            "-std=metal4.0",
+            &cache_flag,
+            "metal4",
+            &out_dir.join("cohere_transcribe_metal4.metallib"),
+        );
+        println!("cargo:rustc-cfg=has_metal4_metallib");
+    }
+}
+
+fn probe_metal_std(std_flag: &str, cache_flag: &str) -> bool {
+    tool_command("COHERE_TRANSCRIBE_METAL_BIN", "metal")
+        .args([std_flag, cache_flag, "-x", "metal", "-E", "-"])
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .status()
-        .is_ok_and(|s| s.success());
+        .is_ok_and(|s| s.success())
+}
 
-    let std_flag = if metal4_supported {
-        "-std=metal4.0"
-    } else {
-        "-std=metal3.2"
-    };
-
+fn build_metallib(
+    shader_files: &[PathBuf],
+    shaders_dir: &Path,
+    out_dir: &Path,
+    std_flag: &str,
+    cache_flag: &str,
+    suffix: &str,
+    metallib_path: &Path,
+) {
     let mut air_files = Vec::with_capacity(shader_files.len());
-    for shader in &shader_files {
+    for shader in shader_files {
         println!("cargo:rerun-if-changed={}", shader.display());
         let stem = shader
             .file_stem()
             .and_then(OsStr::to_str)
             .expect("invalid shader filename");
-        let air_path = out_dir.join(format!("{stem}.air"));
-        compile_metal_to_air(shader, &shaders_dir, &air_path, std_flag, &cache_flag);
+        let air_path = out_dir.join(format!("{stem}_{suffix}.air"));
+        compile_metal_to_air(shader, shaders_dir, &air_path, std_flag, cache_flag);
         air_files.push(air_path);
     }
 
-    let metallib_path = out_dir.join("cohere_transcribe_metal4.metallib");
     let status = tool_command("COHERE_TRANSCRIBE_METALLIB_BIN", "metallib")
         .args(&air_files)
         .arg("-o")
-        .arg(&metallib_path)
+        .arg(metallib_path)
         .status()
         .expect("failed to invoke metallib");
     assert!(
         status.success(),
-        "metallib failed while linking {}",
+        "metallib ({std_flag}) failed while linking {}",
         metallib_path.display()
     );
 }

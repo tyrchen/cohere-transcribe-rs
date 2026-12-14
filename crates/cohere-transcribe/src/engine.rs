@@ -780,3 +780,41 @@ fn join_chunk_texts(parts: &[String], language: Language) -> String {
             .join(" ")
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::cached_nano_dir;
+
+    /// Deterministic pseudo-speech: amplitude-modulated harmonics with quiet gaps so the energy
+    /// splitter has pauses to cut at.
+    fn synthetic_16k(seconds: usize) -> Vec<f32> {
+        (0..seconds * 16_000)
+            .map(|i| {
+                let t = i as f32 / 16_000.0;
+                let gate = if (t % 7.0) < 6.0 { 1.0 } else { 0.0 };
+                let tone = (t * 2.0 * std::f32::consts::PI * 180.0).sin()
+                    + 0.5 * (t * 2.0 * std::f32::consts::PI * 360.0).sin();
+                0.2 * gate * tone * (0.6 + 0.4 * (t * 3.0).sin())
+            })
+            .collect()
+    }
+
+    /// Regression for the fixed 96 MiB scratch arena: every chunk longer than ~34.4 s overflowed
+    /// during encoding. Runs the real model, so use `--test-threads=1`.
+    #[test]
+    fn long_audio_spanning_many_chunks_transcribes_with_monotonic_words() {
+        let mut engine = TranscribeEngine::from_local(&cached_nano_dir(), EngineConfig::default())
+            .expect("load nano");
+        let samples = synthetic_16k(200);
+        let result = engine
+            .transcribe_samples_16k(&samples, &TranscribeOptions::default())
+            .expect("long audio must not overflow the scratch arena");
+        assert!(
+            result.metrics.num_chunks >= 6,
+            "chunks: {}",
+            result.metrics.num_chunks
+        );
+        assert!(result.words.windows(2).all(|w| w[0].start <= w[1].start));
+    }
+}

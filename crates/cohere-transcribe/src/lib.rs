@@ -23,6 +23,9 @@ pub mod engine;
 pub mod hub;
 pub mod model;
 
+#[cfg(test)]
+mod test_support;
+
 pub use cohere_transcribe_core::{
     AlignResult, AlignmentParams, CoreError, DiffKind, DiffSegment, DualTranscribeResult,
     FillerSpan, Language, MelConfig, Precision, SAMPLE_RATE, StreamEvent, TranscribeMetrics,

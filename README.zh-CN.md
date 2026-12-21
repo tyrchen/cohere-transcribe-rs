@@ -9,7 +9,7 @@
 **零 MLX、零 Python、零 ffmpeg 的原生 Apple Metal 4 语音转写、双轨逐字/精简口头禅检测与 10 ms 词级强制对齐 Rust 引擎**，完整支持 Apache-2.0 协议的 [`CohereLabs/cohere-transcribe-2.0`](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) 全系列模型。
 
 [![Crates.io](https://img.shields.io/crates/v/cohere-transcribe.svg)](https://crates.io/crates/cohere-transcribe)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE.md)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 [![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-Metal%204%20NAX-orange.svg)](#性能基准)
 
 ## 核心特性
@@ -133,4 +133,4 @@ Clang 模块缓存已自动隔离在 `$OUT_DIR/metal-module-cache` 下。
 
 ## 许可证
 
-MIT — 详见 [LICENSE.md](LICENSE.md)。
+MIT — 详见 [LICENSE](LICENSE)。

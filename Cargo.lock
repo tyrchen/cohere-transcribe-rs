@@ -348,7 +348,7 @@ dependencies = [
 
 [[package]]
 name = "cohere-transcribe"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "cohere-transcribe-core",
  "cohere-transcribe-metal-runtime",
@@ -365,7 +365,7 @@ dependencies = [
 
 [[package]]
 name = "cohere-transcribe-cli"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -380,7 +380,7 @@ dependencies = [
 
 [[package]]
 name = "cohere-transcribe-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "rustfft",
  "serde",
@@ -391,7 +391,7 @@ dependencies = [
 
 [[package]]
 name = "cohere-transcribe-metal-runtime"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "cohere-transcribe-core",
  "dispatch2",
@@ -406,7 +406,7 @@ dependencies = [
 
 [[package]]
 name = "cohere-transcribe-server"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "axum",
